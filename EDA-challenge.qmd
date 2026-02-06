@@ -1,0 +1,153 @@
+---
+title: "EDA-challenge"
+author: Ana Rodriguez, acr4355
+format: html
+editor: visual
+---
+
+Load in data set: (used #\| warning: false to remove warnings)
+
+```{r}
+#| warning: false
+library(tidyverse)
+f <- "https://raw.githubusercontent.com/difiore/ada-datasets/main/data-wrangling.csv"
+d <- read_csv(f, col_names = TRUE)
+```
+
+See the variable names in the data set and observe other aspects of the data set:
+
+```{r}
+names(d)
+dim(d)
+```
+
+1.  Create a new variable named **BSD** (body size dimorphism) which is the ratio of average male to female body mass.
+
+```{r}
+d <- d |> 
+  mutate(BSD = Body_mass_male_mean / Body_mass_female_mean) |>
+  relocate(BSD, .after = "Species")
+d
+```
+
+2.  Create a new variable named **sex_ratio**, which is the ratio of the number of adult females to adult males in a typical group.
+
+```{r}
+d <- d |>
+  mutate(sex_ratio = AdultFemale / AdultMales) |>
+  relocate(sex_ratio, .after = "BSD")
+d
+```
+
+3.  Create a new variable named **DI** (for “defensibility index”), which is the ratio of day range length to the diameter of the home range. (I checked that the formula for the Home_Range_Diameter column was correct with a calculator).
+
+```{r}
+d <- d |>
+  mutate(Home_Range_Diameter = 2 * sqrt(HomeRange_km2 / pi)) |> 
+  relocate(Home_Range_Diameter, .after = "BSD") |>
+  mutate(DI = DayLength_km / Home_Range_Diameter) |>
+  relocate(DI, .after = Home_Range_Diameter)
+d
+```
+
+4.  Plot the relationship between day range length (y axis) and time spent moving (x axis), for these primate species *overall* and *by family* (i.e., a different plot for each family, e.g., by using faceting: `+ facet_wrap()`).
+
+**Note for the plot code below:** I was able to make a scatter plot in base R, but ggplot wasn't working at first. However, I wanted to do this in ggplot to group by family. I found somewhere online that using aes_string() instead of aes() fixes the problem that I was having, so that's what I used. ALSO: The facet_wrap() function did not work (it was making plots with no points on them), so I grouped observations by family using color.
+
+```{r}
+ p <- ggplot(data = d, aes_string("Move", "DayLength_km"))
+ p <- p + geom_point(na.rm = TRUE)
+ p
+```
+
+```{r}
+ p <- ggplot(data = d, aes_string("Move", "DayLength_km"))
+ p <- p + geom_point(na.rm = TRUE)
+ p <- p + aes(color = factor(Family))
+ p
+```
+
+**Do species that spend more time moving travel farther overall?** The relationship is not clear to observe between time spent moving and day range length.
+
+**How about within any particular primate family?** In the family Atelidae, there is a positive relationship between time spent moving and day range length. For points between 0 and 20 minutes spent moving, the day range length is less than 1.5 km. For points between 20 and 40 minutes, the day range length is higher, at around 1.5 km and less than 3 km. More observations would be required to determine how concrete the relationship is.
+
+**Should you transform either of these variables? Why or why not?** Yes, I think that the time spent moving variable should be transformed. I think that all the points are concentrated on the left side of the graph, and if they were spread farther apart, a relationship between the two variables would be easier to observe. However, I think the points are sufficiently spread out vertically along the graph, so transforming the day range length variable would be unnecessary.
+
+5.  Plot the relationship between day range length (y axis) and group size (x axis), *overall* and *by family*.
+
+```{r}
+p <- ggplot(data = d, aes_string("MeanGroupSize", "DayLength_km")) 
+p <- p + geom_point()
+p
+```
+
+```{r}
+p <- ggplot(data = d, aes_string("MeanGroupSize", "DayLength_km")) 
+p <- p + geom_point()
+p <- p + aes(color = factor(Family))
+p
+```
+
+**Do species that live in larger groups travel farther, overall, in a day?** Yes, there is a positive linear trend in the relationship between Mean Group Size and Day Range Length.
+
+**How about within any particular primate family?** In the family Lemuridae, there isn't a clear relationship between Mean Group Size and Day Length Range, primarily because it seems like individuals in this family tend to form smaller groups, so the group size range in their data (0 \~ 18) is smaller than in other groups (for example, the group size range for the family Cercopithecidae is 0 \~ 65). To overcome the effect of the smaller range, you would probably have make observations from a larger sample to investigate the relationship between group size and day length range.
+
+**Should you transform either of these variables?** Most data points seem to be collected in the lower left corner of the plot, so the data may be easier to interpret if both variables are transformed to correct for the skew in the data.
+
+6.  Plot the relationship between canine size dimorphism (y axis) and body size dimorphism (x axis) *overall* and *by family*.
+
+```{r}
+p <- ggplot(data = d, aes_string("BSD", "Canine_Dimorphism")) 
+p <- p + geom_point()
+p
+```
+
+```{r}
+p <- ggplot(data = d, aes_string("BSD", "Canine_Dimorphism")) 
+p <- p + geom_point()
+p <- p + aes(color = factor(Family))
+p
+```
+
+**Do taxa with greater size dimorphism also show greater canine dimorphism?** Yes, we can observe a positive linear trend in the plot. As size dimorphism increases, canine dimorphism also increases. We could investigate this relationship further by calculating a Pearson correlation coefficient r from the data.
+
+7.  Create a new variable named **diet_strategy** that is “frugivore” if fruits make up \>50% of the diet, “folivore” if leaves make up \>50% of the diet, and “omnivore” if diet data are available but neither of these is true (i.e., these values are not `NA`). Then, create boxplots of group size for species with different dietary strategies, omitting the category `NA` from your plot.
+
+```{r}
+d <- d |> 
+  mutate(diet_strategy = case_when(Fruit > 50 ~ "frugivore", Leaves > 50 ~ "folivore", Fruit <= 50 ~ "omnivore", Leaves <= 50 ~ "omnivore")) |>
+  relocate(diet_strategy, .after = Scientific_Name) |>
+  filter(diet_strategy == c("frugivore", "folivore", "omnivore"))
+d
+p <- ggplot(data = d, aes(x = diet_strategy, y = MeanGroupSize))
+p <- p + geom_boxplot(na.rm = TRUE)
+p
+```
+
+**Do frugivores live in larger groups than folivores?** Although the IQR and range of the Mean Group Size of frugivores is larger than those of folivores, the median group size of folivores and frugivores is about the same (frugivores have a slightly higher median). Further analytical tests would need to be conducted to determine whether the difference between the two is statistically significant.
+
+8.  **In one line of code**, using {dplyr} verbs and the forward pipe (`|>` or `%>%`) operator, do the following:
+
+-   Add a variable, **Binomial** to the data frame **d**, which is a concatenation of the **Genus** and **Species** variables…
+
+-   Trim the data frame to only include the variables **Binomial**, **Family**, **Brain_size_species_mean**, and **Body_mass_male_mean**…
+
+-   Group these variables by **Family**…
+
+-   Calculate the average value for **Brain_Size_Species_Mean** and **Body_mass_male_mean** per **Family** (remember, you may need to specify `na.rm = TRUE`)…
+
+-   Arrange by *increasing* average brain size…
+
+-   And *print* the output to the console
+
+```{r}
+data <- d |>
+  mutate(Binomial = paste0(Genus, " ", Species)) |>
+  select(Binomial, Family, Brain_Size_Species_Mean, Body_mass_male_mean) |>
+  group_by(Family) |>
+  summarize(
+    avgB = mean(Brain_Size_Species_Mean, na.rm = TRUE),
+    avgM = mean(Body_mass_male_mean, na.rm = TRUE)) |>
+  arrange(avgB)
+data
+```
